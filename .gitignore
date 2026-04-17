@@ -1,0 +1,14 @@
+.venv/
+conda-pg/
+__pycache__/
+*.pyc
+.env
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.log
+node_modules/
+dist/
+build/
+.DS_Store
+Thumbs.db

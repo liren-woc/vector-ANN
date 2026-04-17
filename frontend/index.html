@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vector ANN Lab</title>
+  <style>
+    :root {
+      --bg: #f2efe8;
+      --paper: #fffdf8;
+      --ink: #182126;
+      --muted: #64707a;
+      --accent: #b44d22;
+      --accent-soft: #f3cdb8;
+      --line: #d8d1c4;
+      --ok: #1d6f5f;
+      --shadow: 0 20px 50px rgba(24, 33, 38, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, #f6d8c8 0, rgba(246, 216, 200, 0) 30%),
+        radial-gradient(circle at top right, #d7e7ea 0, rgba(215, 231, 234, 0) 30%),
+        var(--bg);
+    }
+    .page {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 32px 20px 60px;
+    }
+    .hero {
+      background: linear-gradient(135deg, rgba(255, 253, 248, 0.96), rgba(255, 245, 237, 0.92));
+      border: 1px solid rgba(216, 209, 196, 0.9);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      padding: 28px;
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 24px;
+    }
+    .tag {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      font-weight: 700;
+    }
+    h1 {
+      margin: 16px 0 10px;
+      font-size: clamp(32px, 6vw, 56px);
+      line-height: 1.04;
+    }
+    .hero p {
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.7;
+      margin: 0;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      align-content: start;
+    }
+    .stat {
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 18px;
+    }
+    .stat-label {
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+    .stat-value {
+      font-size: 24px;
+      font-weight: 700;
+    }
+    .layout {
+      margin-top: 22px;
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      gap: 22px;
+    }
+    .panel {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      padding: 22px;
+    }
+    .panel h2 {
+      margin: 0 0 16px;
+      font-size: 22px;
+    }
+    .field {
+      margin-bottom: 14px;
+    }
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    input, select, button, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font: inherit;
+      background: #fff;
+      color: var(--ink);
+    }
+    button {
+      cursor: pointer;
+      font-weight: 700;
+      background: var(--ink);
+      color: #fff;
+      transition: transform .15s ease, opacity .15s ease;
+    }
+    button:hover { transform: translateY(-1px); }
+    button.secondary {
+      background: #fff;
+      color: var(--ink);
+    }
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .mode-card {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 14px;
+      min-height: 92px;
+      background: #fff;
+      position: relative;
+    }
+    .mode-card.active {
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent);
+      background: #fff7f2;
+    }
+    .mode-card strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 15px;
+    }
+    .mode-card span {
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 18px;
+    }
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .metric {
+      padding: 16px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+    }
+    .metric small {
+      display: block;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .metric strong {
+      font-size: 22px;
+    }
+    pre, code {
+      font-family: "Cascadia Code", "Consolas", monospace;
+    }
+    pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      background: #171d22;
+      color: #f7f3ed;
+      border-radius: 18px;
+      padding: 16px;
+      min-height: 180px;
+      max-height: 440px;
+      overflow: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      padding: 11px 10px;
+      border-bottom: 1px solid #ece5d9;
+      text-align: left;
+    }
+    .status {
+      margin-top: 10px;
+      color: var(--ok);
+      font-size: 14px;
+      min-height: 22px;
+    }
+    .hint {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    @media (max-width: 1080px) {
+      .hero, .layout, .result-grid {
+        grid-template-columns: 1fr;
+      }
+      .summary-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 640px) {
+      .mode-grid, .summary-strip, .stats {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <section class="hero">
+      <div>
+        <span class="tag">AI 赋能数据库 / ANN 查询优化演示</span>
+        <h1>Flat vs HNSW vs IVFFLAT</h1>
+        <p>
+          这个页面用于浏览器演示向量检索中的暴力检索和 ANN 索引差异。你可以一键生成大规模向量数据，
+          然后在同一条查询上切换 <code>Flat</code>、<code>HNSW</code>、<code>IVFFLAT</code>，
+          对比 SQL、执行计划、数据库执行耗时和返回结果。
+        </p>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-label">当前数据量</div>
+          <div class="stat-value" id="rowsStat">-</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">向量维度</div>
+          <div class="stat-value" id="dimStat">-</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">HNSW ef_search</div>
+          <div class="stat-value" id="hnswStat">-</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">IVFFLAT probes</div>
+          <div class="stat-value" id="ivfStat">-</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="layout">
+      <aside class="panel">
+        <h2>数据与查询</h2>
+        <div class="field">
+          <label for="rowsInput">生成数据量</label>
+          <input id="rowsInput" type="number" min="1000" max="200000" step="1000" value="20000" />
+        </div>
+        <div class="field">
+          <label for="dimInput">向量维度</label>
+          <input id="dimInput" type="number" min="16" max="1024" step="16" value="128" />
+        </div>
+        <div class="field">
+          <label for="clusterInput">簇数量</label>
+          <input id="clusterInput" type="number" min="2" max="256" step="1" value="24" />
+        </div>
+        <button id="generateBtn">一键生成演示数据</button>
+        <div class="status" id="generateStatus"></div>
+
+        <div class="field" style="margin-top: 18px;">
+          <label for="queryIdInput">查询向量 ID</label>
+          <input id="queryIdInput" type="number" min="1" step="1" value="1" />
+        </div>
+        <div class="field">
+          <label for="topKInput">Top-K</label>
+          <input id="topKInput" type="number" min="1" max="50" step="1" value="10" />
+        </div>
+
+        <div class="field">
+          <label>查询模式</label>
+          <div class="mode-grid" id="modeGrid">
+            <div class="mode-card active" data-mode="flat">
+              <strong>Flat</strong>
+              <span>暴力检索，不使用 ANN 索引，适合展示全量比对成本。</span>
+            </div>
+            <div class="mode-card" data-mode="hnsw">
+              <strong>HNSW</strong>
+              <span>图索引，通常召回率高，适合中高性能语义检索演示。</span>
+            </div>
+            <div class="mode-card" data-mode="ivfflat">
+              <strong>IVFFLAT</strong>
+              <span>聚类倒排索引，构建更快，适合展示 probes 的影响。</span>
+            </div>
+          </div>
+        </div>
+
+        <button id="runBtn" style="margin-top: 14px;">执行当前查询</button>
+        <div class="status" id="queryStatus"></div>
+        <p class="hint">
+          展示建议：先生成 2 万到 5 万条数据，再用同一个 <code>query_id</code> 依次切换三种模式，观察执行计划与耗时差异。
+        </p>
+      </aside>
+
+      <main class="panel">
+        <h2>执行结果</h2>
+        <div class="summary-strip">
+          <div class="metric">
+            <small>当前模式</small>
+            <strong id="modeMetric">-</strong>
+          </div>
+          <div class="metric">
+            <small>DB Execution Time</small>
+            <strong id="dbMetric">-</strong>
+          </div>
+          <div class="metric">
+            <small>Wall Time</small>
+            <strong id="wallMetric">-</strong>
+          </div>
+          <div class="metric">
+            <small>Explain Time</small>
+            <strong id="explainMetric">-</strong>
+          </div>
+        </div>
+
+        <div class="result-grid">
+          <div class="panel" style="padding:18px;">
+            <h2 style="font-size:18px;">SQL</h2>
+            <pre id="sqlOutput">等待执行...</pre>
+          </div>
+          <div class="panel" style="padding:18px;">
+            <h2 style="font-size:18px;">Top-K 结果</h2>
+            <table>
+              <thead>
+                <tr><th>ID</th><th>Bucket</th><th>Distance</th></tr>
+              </thead>
+              <tbody id="resultsBody">
+                <tr><td colspan="3">等待执行...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel" style="padding:18px; margin-top:18px;">
+          <h2 style="font-size:18px;">EXPLAIN ANALYZE</h2>
+          <pre id="planOutput">等待执行...</pre>
+        </div>
+      </main>
+    </section>
+  </div>
+
+  <script>
+    let activeMode = "flat";
+
+    const rowsStat = document.getElementById("rowsStat");
+    const dimStat = document.getElementById("dimStat");
+    const hnswStat = document.getElementById("hnswStat");
+    const ivfStat = document.getElementById("ivfStat");
+    const generateStatus = document.getElementById("generateStatus");
+    const queryStatus = document.getElementById("queryStatus");
+    const modeMetric = document.getElementById("modeMetric");
+    const dbMetric = document.getElementById("dbMetric");
+    const wallMetric = document.getElementById("wallMetric");
+    const explainMetric = document.getElementById("explainMetric");
+    const sqlOutput = document.getElementById("sqlOutput");
+    const planOutput = document.getElementById("planOutput");
+    const resultsBody = document.getElementById("resultsBody");
+
+    async function fetchStatus() {
+      const response = await fetch("/api/status");
+      const data = await response.json();
+      rowsStat.textContent = data.rows.toLocaleString();
+      dimStat.textContent = data.embedding_dim;
+      hnswStat.textContent = data.hnsw_ef_search;
+      ivfStat.textContent = data.ivfflat_probes;
+    }
+
+    function setMode(mode) {
+      activeMode = mode;
+      document.querySelectorAll(".mode-card").forEach((node) => {
+        node.classList.toggle("active", node.dataset.mode === mode);
+      });
+    }
+
+    async function generateData() {
+      generateStatus.textContent = "正在生成数据并构建索引...";
+      const payload = {
+        rows: Number(document.getElementById("rowsInput").value),
+        dim: Number(document.getElementById("dimInput").value),
+        clusters: Number(document.getElementById("clusterInput").value),
+        seed: 42
+      };
+      const response = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        generateStatus.textContent = data.detail || "生成失败";
+        return;
+      }
+      generateStatus.textContent =
+        `已生成 ${data.rows.toLocaleString()} 条向量，HNSW 构建 ${data.hnsw_build_seconds.toFixed(3)}s，IVFFLAT 构建 ${data.ivfflat_build_seconds.toFixed(3)}s`;
+      document.getElementById("queryIdInput").max = String(data.rows);
+      await fetchStatus();
+    }
+
+    async function runQuery() {
+      queryStatus.textContent = "正在执行查询...";
+      const payload = {
+        mode: activeMode,
+        query_id: Number(document.getElementById("queryIdInput").value),
+        top_k: Number(document.getElementById("topKInput").value)
+      };
+      const response = await fetch("/api/query", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        queryStatus.textContent = data.detail || "查询失败";
+        return;
+      }
+      queryStatus.textContent = `查询完成，模式=${data.mode}`;
+      modeMetric.textContent = data.mode.toUpperCase();
+      dbMetric.textContent = data.execution_time_ms ? `${data.execution_time_ms.toFixed(3)} ms` : "-";
+      wallMetric.textContent = `${data.wall_time_ms.toFixed(3)} ms`;
+      explainMetric.textContent = `${data.explain_elapsed_ms.toFixed(3)} ms`;
+      sqlOutput.textContent = data.sql;
+      planOutput.textContent = data.plan;
+      resultsBody.innerHTML = data.results.map((item) => (
+        `<tr><td>${item.id}</td><td>${item.bucket}</td><td>${item.distance.toFixed(6)}</td></tr>`
+      )).join("");
+    }
+
+    document.getElementById("generateBtn").addEventListener("click", generateData);
+    document.getElementById("runBtn").addEventListener("click", runQuery);
+    document.querySelectorAll(".mode-card").forEach((node) => {
+      node.addEventListener("click", () => setMode(node.dataset.mode));
+    });
+
+    fetchStatus();
+  </script>
+</body>
+</html>
