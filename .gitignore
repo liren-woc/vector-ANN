@@ -12,3 +12,6 @@ dist/
 build/
 .DS_Store
 Thumbs.db
+models/
+data/rag_uploads/
+collected-md/MSMARCO-passage-corpus-full.md

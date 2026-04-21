@@ -20,6 +20,9 @@ def _load_dotenv(dotenv_path: str = ".env") -> None:
 class Settings:
     database_url: str
     embedding_dim: int
+    embedding_backend: str
+    embedding_model: str
+    embedding_cache_dir: str | None
     distance_metric: str
     hnsw_m: int
     hnsw_ef_construction: int
@@ -36,6 +39,9 @@ class Settings:
                 "postgresql://postgres:postgres@localhost:5432/vector_lab",
             ),
             embedding_dim=int(os.getenv("EMBEDDING_DIM", "128")),
+            embedding_backend=os.getenv("EMBEDDING_BACKEND", "fastembed").lower(),
+            embedding_model=os.getenv("EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5"),
+            embedding_cache_dir=os.getenv("EMBEDDING_CACHE_DIR") or None,
             distance_metric=os.getenv("DISTANCE_METRIC", "cosine").lower(),
             hnsw_m=int(os.getenv("HNSW_M", "16")),
             hnsw_ef_construction=int(os.getenv("HNSW_EF_CONSTRUCTION", "64")),

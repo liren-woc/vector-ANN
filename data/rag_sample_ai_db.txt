@@ -1,0 +1,7 @@
+AI applications increasingly depend on external knowledge instead of relying only on model parameters. Retrieval augmented generation connects user questions to an external database of knowledge chunks and sends the most relevant chunks into the prompt of a large language model.
+
+Vector databases make this workflow practical because each text chunk can be represented as an embedding vector. During retrieval, the user query is also embedded and the database searches for the nearest vectors. The search result is not a traditional keyword match; it is a semantic match.
+
+Approximate nearest neighbor algorithms are important because brute force search becomes expensive when the number of vectors is large. HNSW builds a graph structure that usually gives strong recall with fast latency. IVFFLAT first partitions vectors into coarse clusters and then searches only a subset of lists, which often improves speed but may reduce recall if the probe count is small.
+
+In a RAG system, query quality can be evaluated by comparing ANN results with a flat exact baseline. If the ANN top k overlaps heavily with the exact top k, we can say that retrieval quality remains high while latency drops. This is a concrete way to show that database technology is empowering AI systems.

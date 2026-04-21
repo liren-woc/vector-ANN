@@ -71,6 +71,24 @@ class PgVectorStore:
                         )
                         """
                     )
+                for table_name in (
+                    "rag_chunks_flat",
+                    "rag_chunks_hnsw",
+                    "rag_chunks_ivfflat",
+                ):
+                    cur.execute(
+                        f"""
+                        CREATE TABLE IF NOT EXISTS {table_name} (
+                            id BIGSERIAL PRIMARY KEY,
+                            doc_name TEXT NOT NULL,
+                            doc_id TEXT,
+                            chunk_index INTEGER NOT NULL,
+                            content TEXT NOT NULL,
+                            embedding vector({self.settings.embedding_dim}) NOT NULL
+                        )
+                        """
+                    )
+                    cur.execute(f"ALTER TABLE {table_name} ADD COLUMN IF NOT EXISTS doc_id TEXT")
             conn.commit()
 
     def reset_documents(self) -> None:
@@ -149,6 +167,14 @@ class PgVectorStore:
                 cur.execute("TRUNCATE TABLE ann_demo_flat")
                 cur.execute("TRUNCATE TABLE ann_demo_hnsw")
                 cur.execute("TRUNCATE TABLE ann_demo_ivfflat")
+            conn.commit()
+
+    def reset_rag_tables(self) -> None:
+        with self.connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("TRUNCATE TABLE rag_chunks_flat RESTART IDENTITY")
+                cur.execute("TRUNCATE TABLE rag_chunks_hnsw RESTART IDENTITY")
+                cur.execute("TRUNCATE TABLE rag_chunks_ivfflat RESTART IDENTITY")
             conn.commit()
 
     def insert_benchmark_vectors(self, vectors: np.ndarray, buckets: np.ndarray) -> int:
@@ -281,6 +307,20 @@ class PgVectorStore:
                 cur.execute("SELECT COUNT(*) FROM ann_demo_flat")
                 return int(cur.fetchone()[0])
 
+    def fetch_rag_stats(self) -> dict[str, int]:
+        with self.connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT
+                        COUNT(*) AS chunk_count,
+                        COUNT(DISTINCT COALESCE(doc_id, doc_name)) AS doc_count
+                    FROM rag_chunks_flat
+                    """
+                )
+                row = cur.fetchone()
+        return {"chunk_count": int(row[0]), "doc_count": int(row[1])}
+
     def fetch_ann_demo_query_vector(self, query_id: int) -> np.ndarray:
         with self.connect() as conn:
             with conn.cursor() as cur:
@@ -370,6 +410,129 @@ class PgVectorStore:
                     "id": int(row[0]),
                     "bucket": int(row[1]),
                     "distance": float(row[2]),
+                }
+                for row in rows
+            ],
+        }
+
+    def insert_rag_chunks(self, rows: Iterable[dict[str, Any]]) -> int:
+        payload = [
+            (
+                row["doc_name"],
+                row.get("doc_id"),
+                int(row["chunk_index"]),
+                row["content"],
+                vector_literal(np.asarray(row["embedding"], dtype=np.float32)),
+            )
+            for row in rows
+        ]
+        with self.connect() as conn:
+            with conn.cursor() as cur:
+                for table_name in ("rag_chunks_flat", "rag_chunks_hnsw", "rag_chunks_ivfflat"):
+                    cur.executemany(
+                        f"""
+                        INSERT INTO {table_name} (doc_name, doc_id, chunk_index, content, embedding)
+                        VALUES (%s, %s, %s, %s, %s::vector)
+                        """,
+                        payload,
+                    )
+            conn.commit()
+        return len(payload)
+
+    def create_rag_indexes(self) -> dict[str, float]:
+        operator_class = self.settings.operator_class()
+        with self.connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("DROP INDEX IF EXISTS rag_chunks_hnsw_embedding_idx")
+                cur.execute("DROP INDEX IF EXISTS rag_chunks_ivfflat_embedding_idx")
+            conn.commit()
+
+        started_hnsw = perf_counter()
+        with self.connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    f"""
+                    CREATE INDEX rag_chunks_hnsw_embedding_idx
+                    ON rag_chunks_hnsw
+                    USING hnsw (embedding {operator_class})
+                    WITH (
+                        m = {self.settings.hnsw_m},
+                        ef_construction = {self.settings.hnsw_ef_construction}
+                    )
+                    """
+                )
+                cur.execute("ANALYZE rag_chunks_hnsw")
+            conn.commit()
+        hnsw_seconds = perf_counter() - started_hnsw
+
+        started_ivfflat = perf_counter()
+        with self.connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    f"""
+                    CREATE INDEX rag_chunks_ivfflat_embedding_idx
+                    ON rag_chunks_ivfflat
+                    USING ivfflat (embedding {operator_class})
+                    WITH (lists = {self.settings.ivfflat_lists})
+                    """
+                )
+                cur.execute("ANALYZE rag_chunks_ivfflat")
+            conn.commit()
+        ivfflat_seconds = perf_counter() - started_ivfflat
+
+        return {
+            "hnsw_build_seconds": hnsw_seconds,
+            "ivfflat_build_seconds": ivfflat_seconds,
+        }
+
+    def rag_query(self, mode: str, query_vector: np.ndarray, top_k: int) -> dict[str, Any]:
+        table_mapping = {
+            "flat": "rag_chunks_flat",
+            "hnsw": "rag_chunks_hnsw",
+            "ivfflat": "rag_chunks_ivfflat",
+        }
+        if mode not in table_mapping:
+            raise ValueError(f"Unsupported mode: {mode}")
+
+        table_name = table_mapping[mode]
+        operator = self.settings.distance_operator()
+        query_literal = vector_literal(query_vector)
+        sql = (
+            "SELECT id, doc_name, doc_id, chunk_index, content, "
+            f"embedding {operator} '{query_literal}'::vector AS distance "
+            f"FROM {table_name} "
+            f"ORDER BY embedding {operator} '{query_literal}'::vector "
+            f"LIMIT {int(top_k)}"
+        )
+
+        with self.connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(f"SET LOCAL hnsw.ef_search = {int(self.settings.hnsw_ef_search)}")
+                cur.execute(f"SET LOCAL ivfflat.probes = {int(self.settings.ivfflat_probes)}")
+                if mode == "flat":
+                    cur.execute("SET LOCAL enable_indexscan = off")
+                    cur.execute("SET LOCAL enable_bitmapscan = off")
+                    cur.execute("SET LOCAL enable_seqscan = on")
+                else:
+                    cur.execute("SET LOCAL enable_seqscan = off")
+
+                query_started = perf_counter()
+                cur.execute(sql)
+                rows = cur.fetchall()
+                wall_time_ms = (perf_counter() - query_started) * 1000
+
+        return {
+            "mode": mode,
+            "execution_time_ms": wall_time_ms,
+            "wall_time_ms": wall_time_ms,
+            "results": [
+                {
+                    "id": int(row[0]),
+                    "doc_name": row[1],
+                    "doc_id": row[2],
+                    "chunk_index": int(row[3]),
+                    "content": row[4],
+                    "distance": float(row[5]),
                 }
                 for row in rows
             ],

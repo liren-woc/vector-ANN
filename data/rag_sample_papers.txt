@@ -1,0 +1,14 @@
+Document 1: Retrieval-Augmented Generation
+This note summarizes the core idea of retrieval-augmented generation based on the 2020 RAG paper. The main point is that a language model can be combined with external retrieved documents, so answers are not forced to depend only on model parameters. Retrieval supplies fresh evidence, while generation turns that evidence into a final answer.
+
+Document 2: HNSW for Approximate Nearest Neighbor Search
+This note summarizes the role of HNSW from the classic approximate nearest neighbor literature. HNSW organizes vectors as a multi-layer graph and performs greedy navigation from upper sparse layers to lower dense layers. In practice it often gives strong recall with low latency, which is why it is widely used in vector search systems.
+
+Document 3: MS MARCO as a Retrieval Benchmark
+This note summarizes MS MARCO. The dataset pairs realistic search-style queries with relevant passages and is widely used to evaluate retrieval systems. It is useful for RAG demos because the queries are concise and the passage corpus is large enough to show both quality and latency tradeoffs.
+
+Document 4: BEIR as a Retrieval Benchmark
+This note summarizes the BEIR benchmark. BEIR collects multiple retrieval tasks under a unified evaluation format and is often used for zero-shot retrieval evaluation. It is relevant here because it highlights that retrieval methods should be tested across heterogeneous datasets rather than only on one idealized distribution.
+
+Document 5: Why ANN Matters for RAG
+This note explains why approximate nearest neighbor search matters in RAG systems. A realistic knowledge base may contain tens of thousands or millions of chunks. Flat search gives an exact baseline but becomes increasingly expensive. ANN methods trade a small amount of retrieval precision for much lower latency, which often makes interactive RAG practical.
