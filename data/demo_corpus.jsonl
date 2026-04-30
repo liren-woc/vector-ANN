@@ -1,0 +1,10 @@
+{"doc_id":"doc-001","title":"什么是向量数据库","content":"向量数据库用于存储高维 embedding，并支持相似度检索、Top-K 查询和元数据过滤。","metadata":{"topic":"overview","source":"local"}}
+{"doc_id":"doc-002","title":"为什么 ANN 很重要","content":"当数据规模达到十万、百万甚至更大时，暴力搜索会导致秒级延迟，ANN 索引通过牺牲少量精度换取数量级性能提升。","metadata":{"topic":"ann","source":"local"}}
+{"doc_id":"doc-003","title":"HNSW 的核心思想","content":"HNSW 通过分层小世界图实现由粗到精的导航搜索，通常在查询速度和召回率之间取得较好平衡。","metadata":{"topic":"hnsw","source":"local"}}
+{"doc_id":"doc-004","title":"IVFFLAT 的核心思想","content":"IVFFLAT 先做聚类再在少量倒排桶中检索，构建快、内存友好，但召回率通常低于 HNSW。","metadata":{"topic":"ivfflat","source":"local"}}
+{"doc_id":"doc-005","title":"向量数据库和 RAG","content":"RAG 系统会把问题和知识片段编码为向量，再通过向量数据库检索出最相关的文档片段送入大模型上下文。","metadata":{"topic":"rag","source":"local"}}
+{"doc_id":"doc-006","title":"ANN 查询优化关注什么","content":"ANN 查询优化通常关注索引类型、索引参数、查询参数、向量维度、数据分布和召回率目标。","metadata":{"topic":"optimization","source":"local"}}
+{"doc_id":"doc-007","title":"pgvector 的优势","content":"pgvector 允许在 PostgreSQL 内部完成向量存储与检索，便于结合结构化数据、事务能力和熟悉的 SQL 生态。","metadata":{"topic":"pgvector","source":"local"}}
+{"doc_id":"doc-008","title":"混合检索的意义","content":"生产环境常把向量检索与关键词检索结合，先召回再融合排序，以兼顾语义匹配和关键词精确命中。","metadata":{"topic":"hybrid-search","source":"local"}}
+{"doc_id":"doc-009","title":"综述报告可以比较哪些数据库","content":"综述中可以比较 pgvector、Milvus、Qdrant、Weaviate 在架构、索引支持、事务能力和易用性上的差异。","metadata":{"topic":"survey","source":"local"}}
+{"doc_id":"doc-010","title":"评价指标","content":"向量检索实验常用的评价指标包括 Recall@K、QPS、P95 Latency、索引构建耗时和内存占用。","metadata":{"topic":"metrics","source":"local"}}

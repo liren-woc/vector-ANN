@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vector ANN Lab</title>
+  <style>
+    :root {
+      --bg: #f2efe8;
+      --paper: #fffdf8;
+      --ink: #182126;
+      --muted: #64707a;
+      --accent: #b44d22;
+      --accent-soft: #f3cdb8;
+      --accent-2: #1f6f63;
+      --accent-2-soft: #d4efe7;
+      --line: #d8d1c4;
+      --ok: #1d6f5f;
+      --shadow: 0 20px 50px rgba(24, 33, 38, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, #f6d8c8 0, rgba(246, 216, 200, 0) 30%),
+        radial-gradient(circle at top right, #d7e7ea 0, rgba(215, 231, 234, 0) 30%),
+        var(--bg);
+    }
+    .page {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 28px 20px 60px;
+    }
+    .switcher {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .switch-btn {
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.75);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 11px 16px;
+      font-weight: 700;
+      cursor: pointer;
+      width: auto;
+    }
+    .switch-btn.active[data-view="ann"] {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent-soft);
+    }
+    .switch-btn.active[data-view="rag"] {
+      background: var(--accent-2-soft);
+      color: var(--accent-2);
+      border-color: var(--accent-2-soft);
+    }
+    .view {
+      display: none;
+    }
+    .view.active {
+      display: block;
+    }
+    .hero, .panel {
+      background: var(--paper);
+      border: 1px solid rgba(216, 209, 196, 0.9);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+    }
+    .hero {
+      padding: 28px;
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 24px;
+    }
+    .tag {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      font-weight: 700;
+    }
+    .tag-ann {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .tag-rag {
+      background: var(--accent-2-soft);
+      color: var(--accent-2);
+    }
+    h1 {
+      margin: 16px 0 10px;
+      font-size: clamp(32px, 6vw, 56px);
+      line-height: 1.04;
+    }
+    p {
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.7;
+      margin: 0;
+    }
+    .stats, .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      align-content: start;
+    }
+    .summary-strip {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      margin-bottom: 18px;
+    }
+    .stat, .metric {
+      background: rgba(255, 255, 255, 0.8);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 18px;
+    }
+    .stat-label, .metric small {
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 8px;
+      display: block;
+    }
+    .stat-value, .metric strong {
+      font-size: 24px;
+      font-weight: 700;
+    }
+    .layout {
+      margin-top: 22px;
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      gap: 22px;
+    }
+    .panel {
+      padding: 22px;
+    }
+    .panel h2 {
+      margin: 0 0 16px;
+      font-size: 22px;
+    }
+    .field {
+      margin-bottom: 14px;
+    }
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    input, button, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font: inherit;
+      background: #fff;
+      color: var(--ink);
+    }
+    button {
+      cursor: pointer;
+      font-weight: 700;
+      background: var(--ink);
+      color: #fff;
+    }
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .mode-card {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 14px;
+      min-height: 92px;
+      background: #fff;
+      cursor: pointer;
+    }
+    .mode-card.active {
+      background: #fff7f2;
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    .mode-card.rag.active {
+      background: #eefbf7;
+      border-color: var(--accent-2);
+      box-shadow: inset 0 0 0 1px var(--accent-2);
+    }
+    .mode-card strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 15px;
+    }
+    .mode-card span {
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 18px;
+    }
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+    .compare-card {
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: #fff;
+      min-height: 560px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .compare-head {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(255,255,255,0.98), rgba(248,244,238,0.98));
+    }
+    .compare-head h3 {
+      margin: 0 0 8px;
+      font-size: 18px;
+    }
+    .compare-meta {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .compare-body {
+      padding: 14px;
+      overflow: auto;
+      max-height: 470px;
+    }
+    .result-item {
+      border: 1px solid #ece5d9;
+      border-radius: 16px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #fffdf9;
+    }
+    .result-item strong {
+      display: block;
+      margin-bottom: 6px;
+    }
+    .chart-panel {
+      margin-top: 18px;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: #fff;
+      padding: 18px;
+    }
+    .chart-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .chart-card h3 {
+      margin: 0 0 14px;
+      font-size: 18px;
+    }
+    .bar-list {
+      display: grid;
+      gap: 12px;
+    }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 90px 1fr 72px;
+      gap: 10px;
+      align-items: center;
+    }
+    .bar-label {
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .bar-track {
+      height: 14px;
+      border-radius: 999px;
+      background: #eee7db;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+    .bar-flat { background: #c36f48; }
+    .bar-hnsw { background: #3a8f7c; }
+    .bar-ivf { background: #5369b8; }
+    .bar-value {
+      text-align: right;
+      font-size: 13px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .status, .hint {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+      min-height: 22px;
+    }
+    pre, code {
+      font-family: "Cascadia Code", "Consolas", monospace;
+    }
+    pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      background: #171d22;
+      color: #f7f3ed;
+      border-radius: 18px;
+      padding: 16px;
+      min-height: 180px;
+      max-height: 440px;
+      overflow: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      padding: 11px 10px;
+      border-bottom: 1px solid #ece5d9;
+      text-align: left;
+    }
+    .chunks {
+      display: grid;
+      gap: 12px;
+    }
+    .chunk {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #fff;
+      padding: 14px;
+    }
+    .chunk strong {
+      display: block;
+      margin-bottom: 8px;
+    }
+    @media (max-width: 1080px) {
+      .hero, .layout, .result-grid, .compare-grid, .chart-grid {
+        grid-template-columns: 1fr;
+      }
+      .summary-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 640px) {
+      .mode-grid, .summary-strip, .stats, .switcher {
+        grid-template-columns: 1fr;
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="switcher">
+      <button class="switch-btn active" data-view="ann" id="annViewBtn">ANN 速度演示</button>
+      <button class="switch-btn" data-view="rag" id="ragViewBtn">RAG 文档检索</button>
+    </div>
+
+    <section class="view active" id="annView">
+      <section class="hero">
+        <div>
+          <span class="tag tag-ann">AI 赋能数据库 / ANN 查询优化演示</span>
+          <h1>Flat vs HNSW vs IVFFLAT</h1>
+          <p>
+            这个视图用于浏览器展示暴力检索和 ANN 索引差异。你可以一键生成大规模向量数据，
+            然后在同一条查询上切换 <code>Flat</code>、<code>HNSW</code>、<code>IVFFLAT</code>，
+            对比 SQL、执行计划、数据库执行耗时和返回结果。
+          </p>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="stat-label">当前数据量</div><div class="stat-value" id="rowsStat">-</div></div>
+          <div class="stat"><div class="stat-label">向量维度</div><div class="stat-value" id="dimStat">-</div></div>
+          <div class="stat"><div class="stat-label">HNSW ef_search</div><div class="stat-value" id="hnswStat">-</div></div>
+          <div class="stat"><div class="stat-label">IVFFLAT probes</div><div class="stat-value" id="ivfStat">-</div></div>
+        </div>
+      </section>
+
+      <section class="layout">
+        <aside class="panel">
+          <h2>数据与查询</h2>
+          <div class="field"><label for="rowsInput">生成数据量</label><input id="rowsInput" type="number" min="1000" max="200000" step="1000" value="20000" /></div>
+          <div class="field"><label for="dimInput">向量维度</label><input id="dimInput" type="number" min="16" max="1024" step="16" value="128" /></div>
+          <div class="field"><label for="clusterInput">簇数量</label><input id="clusterInput" type="number" min="2" max="256" step="1" value="24" /></div>
+          <button id="generateBtn">一键生成演示数据</button>
+          <div class="status" id="generateStatus"></div>
+
+          <div class="field" style="margin-top: 18px;"><label for="queryIdInput">查询向量 ID</label><input id="queryIdInput" type="number" min="1" step="1" value="1" /></div>
+          <div class="field"><label for="topKInput">Top-K</label><input id="topKInput" type="number" min="1" max="1000" step="1" value="10" /></div>
+          <button id="runBtn" style="margin-top: 14px;">同时对比三种模式</button>
+          <div class="status" id="queryStatus"></div>
+          <p class="hint">展示建议：直接生成大数据量样本，然后统一输入同一个样本 ID 和 Top-K，一次性返回 Flat、HNSW、IVFFLAT 三列结果，对比速度和召回率即可。</p>
+        </aside>
+
+        <main class="panel">
+          <h2>三模式对比结果</h2>
+          <div class="compare-grid">
+            <section class="compare-card">
+              <div class="compare-head">
+                <h3>Flat</h3>
+                <div class="compare-meta">
+                  <div>DB Time: <span id="flatDbMetric">-</span></div>
+                  <div>Wall Time: <span id="flatWallMetric">-</span></div>
+                  <div>Recall@K: <span id="flatRecallMetric">-</span></div>
+                  <div>结果数: <span id="flatCountMetric">-</span></div>
+                </div>
+              </div>
+              <div class="compare-body" id="flatResults"></div>
+            </section>
+            <section class="compare-card">
+              <div class="compare-head">
+                <h3>HNSW</h3>
+                <div class="compare-meta">
+                  <div>DB Time: <span id="hnswDbMetric">-</span></div>
+                  <div>Wall Time: <span id="hnswWallMetric">-</span></div>
+                  <div>Recall@K: <span id="hnswRecallMetric">-</span></div>
+                  <div>结果数: <span id="hnswCountMetric">-</span></div>
+                </div>
+              </div>
+              <div class="compare-body" id="hnswResults"></div>
+            </section>
+            <section class="compare-card">
+              <div class="compare-head">
+                <h3>IVFFLAT</h3>
+                <div class="compare-meta">
+                  <div>DB Time: <span id="ivfDbMetric">-</span></div>
+                  <div>Wall Time: <span id="ivfWallMetric">-</span></div>
+                  <div>Recall@K: <span id="ivfRecallMetric">-</span></div>
+                  <div>结果数: <span id="ivfCountMetric">-</span></div>
+                </div>
+              </div>
+              <div class="compare-body" id="ivfResults"></div>
+            </section>
+          </div>
+
+          <section class="chart-panel">
+            <div class="chart-grid">
+              <div class="chart-card">
+                <h3>查询速度对比</h3>
+                <div class="bar-list">
+                  <div class="bar-row">
+                    <div class="bar-label">Flat</div>
+                    <div class="bar-track"><div class="bar-fill bar-flat" id="speedFlatBar" style="width:0%"></div></div>
+                    <div class="bar-value" id="speedFlatValue">-</div>
+                  </div>
+                  <div class="bar-row">
+                    <div class="bar-label">HNSW</div>
+                    <div class="bar-track"><div class="bar-fill bar-hnsw" id="speedHnswBar" style="width:0%"></div></div>
+                    <div class="bar-value" id="speedHnswValue">-</div>
+                  </div>
+                  <div class="bar-row">
+                    <div class="bar-label">IVFFLAT</div>
+                    <div class="bar-track"><div class="bar-fill bar-ivf" id="speedIvfBar" style="width:0%"></div></div>
+                    <div class="bar-value" id="speedIvfValue">-</div>
+                  </div>
+                </div>
+              </div>
+              <div class="chart-card">
+                <h3>召回率对比</h3>
+                <div class="bar-list">
+                  <div class="bar-row">
+                    <div class="bar-label">Flat</div>
+                    <div class="bar-track"><div class="bar-fill bar-flat" id="recallFlatBar" style="width:0%"></div></div>
+                    <div class="bar-value" id="recallFlatValue">-</div>
+                  </div>
+                  <div class="bar-row">
+                    <div class="bar-label">HNSW</div>
+                    <div class="bar-track"><div class="bar-fill bar-hnsw" id="recallHnswBar" style="width:0%"></div></div>
+                    <div class="bar-value" id="recallHnswValue">-</div>
+                  </div>
+                  <div class="bar-row">
+                    <div class="bar-label">IVFFLAT</div>
+                    <div class="bar-track"><div class="bar-fill bar-ivf" id="recallIvfBar" style="width:0%"></div></div>
+                    <div class="bar-value" id="recallIvfValue">-</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </main>
+      </section>
+    </section>
+
+    <section class="view" id="ragView">
+      <section class="hero">
+        <div>
+          <span class="tag tag-rag">数据库赋能 AI / RAG 检索演示</span>
+          <h1>上传文档，比较 Flat 与 ANN</h1>
+          <p>
+            这个视图用真实文档模拟 RAG：把上传的文档切块后写入向量数据库，
+            再对同一条自然语言问题切换 <code>Flat</code>、<code>HNSW</code>、<code>IVFFLAT</code>。
+            页面会展示检索内容、查询速度，以及相对 Flat 基线的 Top-K 重合率。
+          </p>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="stat-label">已上传文档数</div><div class="stat-value" id="docCountStat">-</div></div>
+          <div class="stat"><div class="stat-label">语料切块数</div><div class="stat-value" id="chunkCountStat">-</div></div>
+          <div class="stat"><div class="stat-label">HNSW ef_search</div><div class="stat-value" id="ragHnswStat">-</div></div>
+          <div class="stat"><div class="stat-label">IVFFLAT probes</div><div class="stat-value" id="ragIvfStat">-</div></div>
+        </div>
+      </section>
+
+      <section class="layout">
+        <aside class="panel">
+          <h2>语料与问题</h2>
+          <div class="field"><label for="fileInput">首次上传统一知识库（.txt / .md）</label><input id="fileInput" type="file" accept=".txt,.md" /></div>
+          <div class="field"><label for="chunkSizeInput">Chunk Size</label><input id="chunkSizeInput" type="number" min="100" max="1000" value="320" /></div>
+          <div class="field"><label for="overlapInput">Overlap</label><input id="overlapInput" type="number" min="0" max="200" value="60" /></div>
+          <button id="uploadBtn">上传并构建统一知识库</button>
+          <div class="status" id="uploadStatus"></div>
+          <p class="hint">知识库统一建议上传当前项目内的 <code>MSMARCO-passage-corpus-full.md</code>。这一步只需要做一次；知识库入库完成后，后续实验只切换不同的 Claim / Query 文档进行评测。</p>
+
+          <div class="field" style="margin-top: 16px;"><label for="ragQuestionInput">输入问题</label><textarea id="ragQuestionInput" rows="5" placeholder="例如：What is the definition of botulinum?"></textarea></div>
+          <div class="field"><label for="ragTopKInput">Top-K</label><input id="ragTopKInput" type="number" min="1" max="20" value="5" /></div>
+          <button id="queryRagBtn">根据问题生成三种回答</button>
+          <div class="status" id="ragQueryStatus"></div>
+          <p class="hint" id="ragAutoQueryHint">知识库保持为同一份 full corpus。你只需要输入问题，系统会分别使用 Flat、HNSW 和 IVFFLAT 进行检索，并根据命中的证据片段组织出三种回答；下方继续保留查询时间和相对 Flat 的召回率对比。</p>
+        </aside>
+
+        <main class="panel">
+          <h2>RAG 三模式结果</h2>
+          <div class="compare-grid">
+            <section class="compare-card">
+              <div class="compare-head">
+                <h3>Flat</h3>
+                <div class="compare-meta">
+                  <div>DB Time: <span id="ragFlatDbMetric">-</span></div>
+                  <div>Wall Time: <span id="ragFlatWallMetric">-</span></div>
+                  <div>Recall vs Flat: <span id="ragFlatRecallMetric">-</span></div>
+                  <div>证据数: <span id="ragFlatCountMetric">-</span></div>
+                </div>
+              </div>
+              <div class="compare-body" id="ragFlatResults"></div>
+            </section>
+            <section class="compare-card">
+              <div class="compare-head">
+                <h3>HNSW</h3>
+                <div class="compare-meta">
+                  <div>DB Time: <span id="ragHnswDbMetric">-</span></div>
+                  <div>Wall Time: <span id="ragHnswWallMetric">-</span></div>
+                  <div>Recall vs Flat: <span id="ragHnswRecallMetric">-</span></div>
+                  <div>证据数: <span id="ragHnswCountMetric">-</span></div>
+                </div>
+              </div>
+              <div class="compare-body" id="ragHnswResults"></div>
+            </section>
+            <section class="compare-card">
+              <div class="compare-head">
+                <h3>IVFFLAT</h3>
+                <div class="compare-meta">
+                  <div>DB Time: <span id="ragIvfDbMetric">-</span></div>
+                  <div>Wall Time: <span id="ragIvfWallMetric">-</span></div>
+                  <div>Recall vs Flat: <span id="ragIvfRecallMetric">-</span></div>
+                  <div>证据数: <span id="ragIvfCountMetric">-</span></div>
+                </div>
+              </div>
+              <div class="compare-body" id="ragIvfResults"></div>
+            </section>
+          </div>
+
+          <section class="chart-panel">
+            <div class="chart-grid">
+              <div class="chart-card">
+                <h3>RAG 查询时间对比</h3>
+                <div class="bar-list">
+                  <div class="bar-row">
+                    <div class="bar-label">Flat</div>
+                    <div class="bar-track"><div class="bar-fill bar-flat" id="ragSpeedFlatBar" style="width:0%"></div></div>
+                    <div class="bar-value" id="ragSpeedFlatValue">-</div>
+                  </div>
+                  <div class="bar-row">
+                    <div class="bar-label">HNSW</div>
+                    <div class="bar-track"><div class="bar-fill bar-hnsw" id="ragSpeedHnswBar" style="width:0%"></div></div>
+                    <div class="bar-value" id="ragSpeedHnswValue">-</div>
+                  </div>
+                  <div class="bar-row">
+                    <div class="bar-label">IVFFLAT</div>
+                    <div class="bar-track"><div class="bar-fill bar-ivf" id="ragSpeedIvfBar" style="width:0%"></div></div>
+                    <div class="bar-value" id="ragSpeedIvfValue">-</div>
+                  </div>
+                </div>
+              </div>
+              <div class="chart-card">
+                <h3>RAG 召回率对比</h3>
+                <div class="bar-list">
+                  <div class="bar-row">
+                    <div class="bar-label">Flat</div>
+                    <div class="bar-track"><div class="bar-fill bar-flat" id="ragRecallFlatBar" style="width:0%"></div></div>
+                    <div class="bar-value" id="ragRecallFlatValue">-</div>
+                  </div>
+                  <div class="bar-row">
+                    <div class="bar-label">HNSW</div>
+                    <div class="bar-track"><div class="bar-fill bar-hnsw" id="ragRecallHnswBar" style="width:0%"></div></div>
+                    <div class="bar-value" id="ragRecallHnswValue">-</div>
+                  </div>
+                  <div class="bar-row">
+                    <div class="bar-label">IVFFLAT</div>
+                    <div class="bar-track"><div class="bar-fill bar-ivf" id="ragRecallIvfBar" style="width:0%"></div></div>
+                    <div class="bar-value" id="ragRecallIvfValue">-</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </main>
+      </section>
+    </section>
+  </div>
+
+  <script>
+    const annElements = {
+      rowsStat: document.getElementById("rowsStat"),
+      dimStat: document.getElementById("dimStat"),
+      hnswStat: document.getElementById("hnswStat"),
+      ivfStat: document.getElementById("ivfStat"),
+      generateStatus: document.getElementById("generateStatus"),
+      queryStatus: document.getElementById("queryStatus"),
+      panels: {
+        flat: {
+          db: document.getElementById("flatDbMetric"),
+          wall: document.getElementById("flatWallMetric"),
+          recall: document.getElementById("flatRecallMetric"),
+          count: document.getElementById("flatCountMetric"),
+          body: document.getElementById("flatResults")
+        },
+        hnsw: {
+          db: document.getElementById("hnswDbMetric"),
+          wall: document.getElementById("hnswWallMetric"),
+          recall: document.getElementById("hnswRecallMetric"),
+          count: document.getElementById("hnswCountMetric"),
+          body: document.getElementById("hnswResults")
+        },
+        ivfflat: {
+          db: document.getElementById("ivfDbMetric"),
+          wall: document.getElementById("ivfWallMetric"),
+          recall: document.getElementById("ivfRecallMetric"),
+          count: document.getElementById("ivfCountMetric"),
+          body: document.getElementById("ivfResults")
+        }
+      },
+      charts: {
+        speed: {
+          flatBar: document.getElementById("speedFlatBar"),
+          hnswBar: document.getElementById("speedHnswBar"),
+          ivfBar: document.getElementById("speedIvfBar"),
+          flatValue: document.getElementById("speedFlatValue"),
+          hnswValue: document.getElementById("speedHnswValue"),
+          ivfValue: document.getElementById("speedIvfValue")
+        },
+        recall: {
+          flatBar: document.getElementById("recallFlatBar"),
+          hnswBar: document.getElementById("recallHnswBar"),
+          ivfBar: document.getElementById("recallIvfBar"),
+          flatValue: document.getElementById("recallFlatValue"),
+          hnswValue: document.getElementById("recallHnswValue"),
+          ivfValue: document.getElementById("recallIvfValue")
+        }
+      }
+    };
+
+    const ragElements = {
+      docCountStat: document.getElementById("docCountStat"),
+      chunkCountStat: document.getElementById("chunkCountStat"),
+      hnswStat: document.getElementById("ragHnswStat"),
+      ivfStat: document.getElementById("ragIvfStat"),
+      uploadStatus: document.getElementById("uploadStatus"),
+      queryStatus: document.getElementById("ragQueryStatus"),
+      autoQueryHint: document.getElementById("ragAutoQueryHint"),
+      panels: {
+        flat: {
+          db: document.getElementById("ragFlatDbMetric"),
+          wall: document.getElementById("ragFlatWallMetric"),
+          recall: document.getElementById("ragFlatRecallMetric"),
+          count: document.getElementById("ragFlatCountMetric"),
+          body: document.getElementById("ragFlatResults")
+        },
+        hnsw: {
+          db: document.getElementById("ragHnswDbMetric"),
+          wall: document.getElementById("ragHnswWallMetric"),
+          recall: document.getElementById("ragHnswRecallMetric"),
+          count: document.getElementById("ragHnswCountMetric"),
+          body: document.getElementById("ragHnswResults")
+        },
+        ivfflat: {
+          db: document.getElementById("ragIvfDbMetric"),
+          wall: document.getElementById("ragIvfWallMetric"),
+          recall: document.getElementById("ragIvfRecallMetric"),
+          count: document.getElementById("ragIvfCountMetric"),
+          body: document.getElementById("ragIvfResults")
+        }
+      },
+      charts: {
+        speed: {
+          flatBar: document.getElementById("ragSpeedFlatBar"),
+          hnswBar: document.getElementById("ragSpeedHnswBar"),
+          ivfBar: document.getElementById("ragSpeedIvfBar"),
+          flatValue: document.getElementById("ragSpeedFlatValue"),
+          hnswValue: document.getElementById("ragSpeedHnswValue"),
+          ivfValue: document.getElementById("ragSpeedIvfValue")
+        },
+        recall: {
+          flatBar: document.getElementById("ragRecallFlatBar"),
+          hnswBar: document.getElementById("ragRecallHnswBar"),
+          ivfBar: document.getElementById("ragRecallIvfBar"),
+          flatValue: document.getElementById("ragRecallFlatValue"),
+          hnswValue: document.getElementById("ragRecallHnswValue"),
+          ivfValue: document.getElementById("ragRecallIvfValue")
+        }
+      }
+    };
+
+    function switchView(view) {
+      document.querySelectorAll(".view").forEach((node) => node.classList.toggle("active", node.id === `${view}View`));
+      document.querySelectorAll(".switch-btn").forEach((node) => node.classList.toggle("active", node.dataset.view === view));
+    }
+
+    async function fetchStatus() {
+      const response = await fetch("/api/status");
+      const data = await response.json();
+
+      annElements.rowsStat.textContent = data.rows.toLocaleString();
+      annElements.dimStat.textContent = data.embedding_dim;
+      annElements.hnswStat.textContent = data.hnsw_ef_search;
+      annElements.ivfStat.textContent = data.ivfflat_probes;
+
+      ragElements.docCountStat.textContent = data.rag_doc_count;
+      ragElements.chunkCountStat.textContent = data.rag_chunk_count;
+      ragElements.hnswStat.textContent = data.hnsw_ef_search;
+      ragElements.ivfStat.textContent = data.ivfflat_probes;
+    }
+
+    async function generateData() {
+      annElements.generateStatus.textContent = "正在生成数据并构建索引...";
+      const payload = {
+        rows: Number(document.getElementById("rowsInput").value),
+        dim: Number(document.getElementById("dimInput").value),
+        clusters: Number(document.getElementById("clusterInput").value),
+        seed: 42
+      };
+      const response = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        annElements.generateStatus.textContent = data.detail || "生成失败";
+        return;
+      }
+      annElements.generateStatus.textContent =
+        `已生成 ${data.rows.toLocaleString()} 条向量，HNSW 构建 ${data.hnsw_build_seconds.toFixed(3)}s，IVFFLAT 构建 ${data.ivfflat_build_seconds.toFixed(3)}s`;
+      document.getElementById("queryIdInput").max = String(data.rows);
+      await fetchStatus();
+    }
+
+    function renderAnnResults(target, results) {
+      if (!results.length) {
+        target.innerHTML = `<div class="result-item">没有结果</div>`;
+        return;
+      }
+      target.innerHTML = results.map((item, index) => (
+        `<div class="result-item">
+          <strong>#${index + 1} ID=${item.id} / Bucket=${item.bucket}</strong>
+          <div>Distance: ${item.distance.toFixed(6)}</div>
+        </div>`
+      )).join("");
+    }
+
+    function setBar(barElement, valueElement, value, maxValue, formatter) {
+      const percent = maxValue > 0 ? (value / maxValue) * 100 : 0;
+      barElement.style.width = `${Math.max(0, Math.min(100, percent))}%`;
+      valueElement.textContent = formatter(value);
+    }
+
+    async function runAnnQuery() {
+      annElements.queryStatus.textContent = "正在执行查询...";
+      const commonPayload = {
+        query_id: Number(document.getElementById("queryIdInput").value),
+        top_k: Number(document.getElementById("topKInput").value)
+      };
+      const modes = ["flat", "hnsw", "ivfflat"];
+      const responses = await Promise.all(modes.map(async (mode) => {
+        const response = await fetch("/api/query", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode, ...commonPayload })
+        });
+        const data = await response.json();
+        return { mode, ok: response.ok, data };
+      }));
+
+      const failed = responses.find((item) => !item.ok);
+      if (failed) {
+        annElements.queryStatus.textContent = failed.data.detail || "查询失败";
+        return;
+      }
+      annElements.queryStatus.textContent = `查询完成，已同步返回 Flat / HNSW / IVFFLAT 三种模式`;
+
+      const flatIds = new Set(responses.find((item) => item.mode === "flat").data.results.map((item) => item.id));
+      const metrics = {};
+      for (const item of responses) {
+        const panel = annElements.panels[item.mode];
+        const data = item.data;
+        const ids = new Set(data.results.map((result) => result.id));
+        const recall = item.mode === "flat" ? 1 : [...ids].filter((id) => flatIds.has(id)).length / Math.max(1, flatIds.size);
+        metrics[item.mode] = {
+          db: data.execution_time_ms || 0,
+          recall
+        };
+        panel.db.textContent = data.execution_time_ms ? `${data.execution_time_ms.toFixed(3)} ms` : "-";
+        panel.wall.textContent = `${data.wall_time_ms.toFixed(3)} ms`;
+        panel.recall.textContent = `${(recall * 100).toFixed(1)}%`;
+        panel.count.textContent = data.results.length;
+        renderAnnResults(panel.body, data.results);
+      }
+
+      const maxDb = Math.max(...Object.values(metrics).map((item) => item.db), 1);
+      setBar(annElements.charts.speed.flatBar, annElements.charts.speed.flatValue, metrics.flat.db, maxDb, (v) => `${v.toFixed(3)} ms`);
+      setBar(annElements.charts.speed.hnswBar, annElements.charts.speed.hnswValue, metrics.hnsw.db, maxDb, (v) => `${v.toFixed(3)} ms`);
+      setBar(annElements.charts.speed.ivfBar, annElements.charts.speed.ivfValue, metrics.ivfflat.db, maxDb, (v) => `${v.toFixed(3)} ms`);
+      setBar(annElements.charts.recall.flatBar, annElements.charts.recall.flatValue, metrics.flat.recall, 1, (v) => `${(v * 100).toFixed(1)}%`);
+      setBar(annElements.charts.recall.hnswBar, annElements.charts.recall.hnswValue, metrics.hnsw.recall, 1, (v) => `${(v * 100).toFixed(1)}%`);
+      setBar(annElements.charts.recall.ivfBar, annElements.charts.recall.ivfValue, metrics.ivfflat.recall, 1, (v) => `${(v * 100).toFixed(1)}%`);
+    }
+
+    async function uploadFile() {
+      const fileInput = document.getElementById("fileInput");
+      if (!fileInput.files.length) {
+        ragElements.uploadStatus.textContent = "请先选择文档";
+        return;
+      }
+      ragElements.uploadStatus.textContent = "正在上传文档并构建索引...";
+      const formData = new FormData();
+      formData.append("file", fileInput.files[0]);
+      formData.append("chunk_size", document.getElementById("chunkSizeInput").value);
+      formData.append("overlap", document.getElementById("overlapInput").value);
+
+      const response = await fetch("/api/rag/upload", {
+        method: "POST",
+        body: formData
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        ragElements.uploadStatus.textContent = data.detail || "上传失败";
+        return;
+      }
+      ragElements.uploadStatus.textContent =
+        `已导入 ${data.doc_name}，切块 ${data.chunk_count} 段，HNSW 构建 ${data.hnsw_build_seconds.toFixed(3)}s，IVFFLAT 构建 ${data.ivfflat_build_seconds.toFixed(3)}s`;
+      await fetchStatus();
+    }
+
+    function renderRagAnswer(target, payload) {
+      if (!payload || !payload.results || !payload.results.length) {
+        target.innerHTML = `<div class="result-item">没有可用的回答或证据</div>`;
+        return;
+      }
+      const evidence = payload.results.slice(0, 3).map((item, index) => (
+        `<div class="result-item">
+          <strong>证据 ${index + 1}: ${item.doc_name}${item.doc_id ? ` / ${item.doc_id}` : ""} / chunk ${item.chunk_index}</strong>
+          <div>Distance: ${item.distance.toFixed(6)}</div>
+          <div style="margin-top:8px;">${item.content}</div>
+        </div>`
+      )).join("");
+
+      target.innerHTML = `
+        <div class="result-item" style="background:#f8fbff;">
+          <strong>回答</strong>
+          <div style="margin-top:8px; line-height:1.7;">${payload.answer || "未生成出可用回答"}</div>
+        </div>
+        ${evidence}
+      `;
+    }
+
+    async function runRagQuery() {
+      const queryText = document.getElementById("ragQuestionInput").value.trim();
+      if (!queryText) {
+        ragElements.queryStatus.textContent = "请先输入问题";
+        return;
+      }
+      ragElements.queryStatus.textContent = "正在根据问题生成三种回答...";
+
+      const topK = Number(document.getElementById("ragTopKInput").value);
+      const modes = ["flat", "hnsw", "ivfflat"];
+      const responses = await Promise.all(modes.map(async (mode) => {
+        const response = await fetch("/api/rag/query", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode, query_text: queryText, top_k: topK })
+        });
+        const data = await response.json();
+        return { mode, ok: response.ok, data };
+      }));
+
+      const failed = responses.find((item) => !item.ok);
+      if (failed) {
+        ragElements.queryStatus.textContent = failed.data.detail || "RAG 生成失败";
+        return;
+      }
+
+      ragElements.queryStatus.textContent = "问题回答完成，已对比 Flat / HNSW / IVFFLAT 三种模式";
+      const metrics = {};
+      for (const item of responses) {
+        const mode = item.mode;
+        const panel = ragElements.panels[mode];
+        const data = item.data;
+        const recall = mode === "flat" ? 1 : (data.quality_against_flat || 0);
+        metrics[mode] = {
+          db: data.execution_time_ms || 0,
+          recall
+        };
+        panel.db.textContent = `${(data.execution_time_ms || 0).toFixed(3)} ms`;
+        panel.wall.textContent = `${(data.wall_time_ms || 0).toFixed(3)} ms`;
+        panel.recall.textContent = `${(recall * 100).toFixed(1)}%`;
+        panel.count.textContent = data.results.length;
+        renderRagAnswer(panel.body, data);
+      }
+
+      const maxDb = Math.max(...Object.values(metrics).map((item) => item.db), 1);
+      setBar(ragElements.charts.speed.flatBar, ragElements.charts.speed.flatValue, metrics.flat.db, maxDb, (v) => `${v.toFixed(3)} ms`);
+      setBar(ragElements.charts.speed.hnswBar, ragElements.charts.speed.hnswValue, metrics.hnsw.db, maxDb, (v) => `${v.toFixed(3)} ms`);
+      setBar(ragElements.charts.speed.ivfBar, ragElements.charts.speed.ivfValue, metrics.ivfflat.db, maxDb, (v) => `${v.toFixed(3)} ms`);
+      setBar(ragElements.charts.recall.flatBar, ragElements.charts.recall.flatValue, metrics.flat.recall, 1, (v) => `${(v * 100).toFixed(1)}%`);
+      setBar(ragElements.charts.recall.hnswBar, ragElements.charts.recall.hnswValue, metrics.hnsw.recall, 1, (v) => `${(v * 100).toFixed(1)}%`);
+      setBar(ragElements.charts.recall.ivfBar, ragElements.charts.recall.ivfValue, metrics.ivfflat.recall, 1, (v) => `${(v * 100).toFixed(1)}%`);
+    }
+
+    document.getElementById("annViewBtn").addEventListener("click", () => switchView("ann"));
+    document.getElementById("ragViewBtn").addEventListener("click", () => switchView("rag"));
+    document.getElementById("generateBtn").addEventListener("click", generateData);
+    document.getElementById("runBtn").addEventListener("click", runAnnQuery);
+    document.getElementById("uploadBtn").addEventListener("click", uploadFile);
+    document.getElementById("queryRagBtn").addEventListener("click", runRagQuery);
+
+    fetchStatus();
+  </script>
+</body>
+</html>
